@@ -63,6 +63,36 @@ else
   echo "    Updated client appraisal-frontend"
 fi
 
+# Read-only service account for the local inspection directory.
+DIRECTORY_ID=appraisal-inspector-directory
+DIRECTORY_CLIENT_SECRET=${DIRECTORY_CLIENT_SECRET:-appraisal-local-directory}
+DIRECTORY_UUID=$($KC get clients -r appraisal -q clientId="$DIRECTORY_ID" --fields id --format csv --noquotes | tail -1)
+if [ -z "$DIRECTORY_UUID" ]; then
+  DIRECTORY_UUID=$($KC create clients -r appraisal -i \
+    -s clientId="$DIRECTORY_ID" -s enabled=true -s publicClient=false \
+    -s serviceAccountsEnabled=true -s standardFlowEnabled=false \
+    -s directAccessGrantsEnabled=false -s secret="$DIRECTORY_CLIENT_SECRET")
+else
+  $KC update "clients/$DIRECTORY_UUID" -r appraisal -s secret="$DIRECTORY_CLIENT_SECRET"
+fi
+$KC add-roles -r appraisal --uusername "service-account-$DIRECTORY_ID" \
+  --cclientid realm-management --rolename view-realm
+
+# Read-only service account for the local inspection directory.
+DIRECTORY_ID=appraisal-inspector-directory
+DIRECTORY_CLIENT_SECRET=${DIRECTORY_CLIENT_SECRET:-appraisal-local-directory}
+DIRECTORY_UUID=$($KC get clients -r appraisal -q clientId="$DIRECTORY_ID" --fields id --format csv --noquotes | tail -1)
+if [ -z "$DIRECTORY_UUID" ]; then
+  DIRECTORY_UUID=$($KC create clients -r appraisal -i \
+    -s clientId="$DIRECTORY_ID" -s enabled=true -s publicClient=false \
+    -s serviceAccountsEnabled=true -s standardFlowEnabled=false \
+    -s directAccessGrantsEnabled=false -s secret="$DIRECTORY_CLIENT_SECRET")
+else
+  $KC update "clients/$DIRECTORY_UUID" -r appraisal -s secret="$DIRECTORY_CLIENT_SECRET"
+fi
+$KC add-roles -r appraisal --uusername "service-account-$DIRECTORY_ID" \
+  --cclientid realm-management --rolename view-realm
+
 # Ensure test users exist
 echo "==> Ensuring test users exist..."
 USERS=("test-client:client" "test-appraiser:appraiser" "test-inspector:inspector" "test-admin:admin")
