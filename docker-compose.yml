@@ -102,7 +102,43 @@ services:
       MP_SMTP_AUTH_ACCEPT_ANY: 1
       MP_SMTP_AUTH_ALLOW_INSECURE: 1
 
+  object-storage:
+    image: chrislusf/seaweedfs:4.06
+    command:
+      - mini
+      - -dir=/data
+      - -ip=object-storage
+      - -ip.bind=0.0.0.0
+      - -s3.port=9000
+      - -s3.allowedOrigins=http://localhost:5174,http://127.0.0.1:5174
+    environment:
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-appraisal-local}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-appraisal-local-secret}
+    volumes:
+      - object_storage_data:/data
+    ports:
+      - "127.0.0.1:9000:9000"
+
+  object-storage-init:
+    image: chrislusf/seaweedfs:4.06
+    depends_on:
+      - object-storage
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        for attempt in $$(seq 1 30); do
+          if wget -q -O /dev/null http://object-storage:8888/; then
+            printf '%s\n' 's3.bucket.create -name appraisal-inspections' 's3.bucket.create -name appraisal-reports' |
+              weed shell -master=object-storage:9333 -filer=object-storage:8888
+            exit 0
+          fi
+          sleep 2
+        done
+        exit 1
+
 volumes:
+  object_storage_data:
   keycloak_postgres_data:
   kafka_data:
 
